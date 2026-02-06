@@ -1,65 +1,93 @@
-import Image from "next/image";
+
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { api, type RestaurantDetail } from './api';
+import { SearchForm } from './components/SearchForm';
+import { RestaurantCard } from './components/RestaurantCard';
+import { UtensilsCrossed } from 'lucide-react';
 
 export default function Home() {
+  const [cities, setCities] = useState<string[]>([]);
+  const [recommendations, setRecommendations] = useState<RestaurantDetail[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Load cities on mount
+    api.getCities().then(setCities).catch(console.error);
+  }, []);
+
+  const handleSearch = async (city: string, price: number) => {
+    setLoading(true);
+    setError(null);
+    setSearched(true);
+    setRecommendations([]);
+
+    try {
+      const res = await api.getRecommendations(city, price);
+      setRecommendations(res.recommendations);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="min-h-screen bg-gray-50 pb-20">
+      {/* Hero Section */}
+      <div className="relative bg-[#CB202D] text-white pt-24 pb-32 px-4 overflow-hidden">
+        {/* Background Pattern */}
+        <div className="absolute inset-0 opacity-10 bg-[url('https://b.zmtcdn.com/web_assets/81f3ff974d82520780078ba1cfbd453a1583259680.png')] bg-cover"></div>
+
+        <div className="max-w-4xl mx-auto text-center relative z-10">
+          <h1 className="text-5xl md:text-7xl font-black mb-6 tracking-tight drop-shadow-md">
+            zomato<span className="font-light italic">ai</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-2xl text-red-50 font-medium max-w-2xl mx-auto leading-relaxed">
+            Discover the perfect dining experience tailored to your taste and budget using AI reasoning.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4">
+        <SearchForm cities={cities} isLoading={loading} onSearch={handleSearch} />
+
+        {/* Error State */}
+        {error && (
+          <div className="mt-8 bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-center max-w-2xl mx-auto">
+            <p className="font-semibold">Oops!</p>
+            <p>{error}</p>
+          </div>
+        )}
+
+        {/* Results Section */}
+        {searched && !loading && !error && (
+          <div className="mt-12">
+            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+              Top Picks for You
+              <span className="ml-3 px-3 py-1 bg-gray-200 text-gray-600 text-sm rounded-full font-normal">
+                {recommendations.length} found
+              </span>
+            </h2>
+
+            {recommendations.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {recommendations.map((rec, i) => (
+                  <RestaurantCard key={i} data={rec} rank={rec.rank || i + 1} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-gray-500 bg-white rounded-2xl border border-gray-100">
+                <p className="text-xl">No restaurants found matching your criteria.</p>
+                <p className="mt-2 text-sm">Try increasing your budget or changing the city.</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
